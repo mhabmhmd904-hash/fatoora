@@ -1,0 +1,5 @@
+# Local development secrets for `npm run dev:cloud` (wrangler pages dev).
+# Copy to .dev.vars, which is gitignored. Never commit the real value.
+#
+# Generate one with: openssl rand -base64 48
+SESSION_SECRET=local-development-secret-change-me

@@ -1,0 +1,16 @@
+name = "fatoora"
+compatibility_date = "2026-06-01"
+pages_build_output_dir = "dist"
+
+# Cloudflare D1 database. Create it once, then paste the id here:
+#   npx wrangler d1 create fatoora
+# and apply the schema:
+#   npx wrangler d1 migrations apply fatoora --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "fatoora"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# SESSION_SECRET is not stored in this file. Set it as an encrypted secret:
+#   npx wrangler pages secret put SESSION_SECRET
+# or in the Pages project: Settings -> Variables and Secrets.

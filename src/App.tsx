@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import type { Session } from '@supabase/supabase-js'
-import { supabase, supabaseConfigured } from './lib/supabase'
-import { store } from './data/store'
+import { detectMode } from './lib/api'
+import type { AppMode } from './lib/api'
+import { fetchMe, signOut as apiSignOut } from './lib/auth'
+import type { SessionUser } from './lib/auth'
+import { setStoreMode, store } from './data/store'
 import { AppContext } from './lib/context'
 import { emptyCompany } from './lib/types'
 import type { Company } from './lib/types'
@@ -25,35 +27,44 @@ const navItems = [
 ]
 
 export default function App() {
-  const [session, setSession] = useState<Session | null>(null)
-  const [authReady, setAuthReady] = useState(!supabaseConfigured)
+  const [mode, setMode] = useState<AppMode | null>(null)
+  const [user, setUser] = useState<SessionUser | null>(null)
   const [company, setCompany] = useState<Company>(emptyCompany)
   const [companyReady, setCompanyReady] = useState(false)
   const location = useLocation()
-  const signedIn = !supabaseConfigured || Boolean(session)
   const loadedFor = useRef<string>('')
 
   useEffect(() => {
-    if (!supabase) return
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        setSession(data.session)
-        setAuthReady(true)
-      })
-      .catch(() => setAuthReady(true))
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
-    return () => listener.subscription.unsubscribe()
+    let cancelled = false
+    async function boot() {
+      const detected = await detectMode()
+      if (cancelled) return
+      setStoreMode(detected)
+      setMode(detected)
+      if (detected === 'cloud') {
+        try {
+          const session = await fetchMe()
+          if (!cancelled) setUser(session)
+        } catch {
+          if (!cancelled) setUser(null)
+        }
+      }
+    }
+    void boot()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
+  const signedIn = mode === 'demo' || Boolean(user)
+
   useEffect(() => {
-    if (!authReady) return
-    if (!signedIn) {
+    if (!mode || !signedIn) {
       setCompanyReady(false)
       loadedFor.current = ''
       return
     }
-    const key = session?.user.id ?? 'demo'
+    const key = user?.id ?? 'demo'
     if (loadedFor.current === key) return
     loadedFor.current = key
     store
@@ -61,21 +72,32 @@ export default function App() {
       .then((value) => setCompany(value))
       .catch(() => setCompany(emptyCompany))
       .finally(() => setCompanyReady(true))
-  }, [authReady, signedIn, session])
+  }, [mode, signedIn, user])
 
   async function saveCompany(next: Company) {
     await store.saveCompany(next)
     setCompany(next)
   }
 
+  async function signOut() {
+    try {
+      await apiSignOut()
+    } finally {
+      setUser(null)
+      setCompany(emptyCompany)
+      setCompanyReady(false)
+      loadedFor.current = ''
+    }
+  }
+
   const value = { company, companyReady, saveCompany }
 
-  if (!authReady) {
+  if (!mode) {
     return <Centered>جارٍ التحميل…</Centered>
   }
 
-  if (!signedIn) {
-    return <Login />
+  if (mode === 'cloud' && !user) {
+    return <Login onSignedIn={(session) => setUser(session)} />
   }
 
   if (location.pathname.includes('/print')) {
@@ -98,10 +120,10 @@ export default function App() {
             <p className="mt-1 truncate text-sm text-slate-500">{company.name || 'لم يُضبط اسم المنشأة بعد'}</p>
             <p
               className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                supabaseConfigured ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
+                mode === 'cloud' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
               }`}
             >
-              {supabaseConfigured ? 'متصل بقاعدة البيانات' : 'وضع تجريبي — بيانات محلية'}
+              {mode === 'cloud' ? 'متصل بقاعدة D1' : 'وضع تجريبي — بيانات محلية'}
             </p>
           </div>
           <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:overflow-visible">
@@ -120,13 +142,14 @@ export default function App() {
               </NavLink>
             ))}
           </nav>
-          {supabaseConfigured ? (
+          {mode === 'cloud' ? (
             <div className="px-3 pb-5">
+              <p className="mb-2 truncate px-1 text-[11px] text-slate-400" dir="ltr">
+                {user?.email}
+              </p>
               <button
                 type="button"
-                onClick={() => {
-                  void store.signOut()
-                }}
+                onClick={() => void signOut()}
                 className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"
               >
                 تسجيل الخروج

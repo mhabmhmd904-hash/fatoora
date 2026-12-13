@@ -1,9 +1,10 @@
-import { supabase, supabaseConfigured } from '../lib/supabase'
+import { ApiError, apiFetch } from '../lib/api'
+import type { AppMode } from '../lib/api'
 import { emptyCompany } from '../lib/types'
 import type { CatalogItem, Client, Company, Doc, DocKind } from '../lib/types'
-import { isoWithOffset, round2, uid } from '../lib/format'
+import { isoWithOffset, uid } from '../lib/format'
 
-export type StoreMode = 'local' | 'supabase'
+export type StoreMode = 'local' | 'cloud'
 
 export interface Store {
   mode: StoreMode
@@ -56,6 +57,7 @@ function buildNumber(kind: DocKind, docs: Doc[], company: Company): string {
   return `${stem}${String(highest + 1).padStart(4, '0')}`
 }
 
+/** Demo mode: everything stays in this browser, no account, no network. */
 export const localStore: Store = {
   mode: 'local',
   async getCompany() {
@@ -116,198 +118,101 @@ export const localStore: Store = {
     )
   },
   async nextNumber(kind) {
-    const [docs, company] = [readLocal<Doc[]>(KEYS.docs, []), await localStore.getCompany()]
-    return buildNumber(kind, docs, company)
+    return buildNumber(kind, readLocal<Doc[]>(KEYS.docs, []), await localStore.getCompany())
   },
   async signOut() {
     /* nothing to sign out of in demo mode */
   },
 }
 
-interface ClientRow {
-  id: string
-  name: string
-  vat_number: string | null
-  email: string | null
-  phone: string | null
-  address: string | null
-  created_at: string
-}
-
-interface ItemRow {
-  id: string
-  name: string
-  unit: string | null
-  unit_price: number | string
-  vat_rate: number | string
-}
-
-interface DocRow {
-  id: string
-  kind: DocKind
-  number: string
-  client_id: string | null
-  client_name: string
-  client_vat_number: string | null
-  client_address: string | null
-  issue_date: string
-  issued_at: string | null
-  second_date: string | null
-  status: Doc['status']
-  lines: Doc['lines']
-  discount_amount: number | string
-  notes: string | null
-  currency: string
-  converted_to_id: string | null
-  created_at: string
-  updated_at: string
-}
-
-function clientFromRow(row: ClientRow): Client {
-  return {
-    id: row.id,
-    name: row.name,
-    vatNumber: row.vat_number ?? '',
-    email: row.email ?? '',
-    phone: row.phone ?? '',
-    address: row.address ?? '',
-    createdAt: row.created_at,
-  }
-}
-
-function docFromRow(row: DocRow): Doc {
-  return {
-    id: row.id,
-    kind: row.kind,
-    number: row.number,
-    clientId: row.client_id ?? '',
-    clientName: row.client_name,
-    clientVatNumber: row.client_vat_number ?? '',
-    clientAddress: row.client_address ?? '',
-    issueDate: row.issue_date,
-    issuedAt: row.issued_at ?? '',
-    secondDate: row.second_date ?? '',
-    status: row.status,
-    lines: Array.isArray(row.lines) ? row.lines : [],
-    discountAmount: Number(row.discount_amount ?? 0),
-    notes: row.notes ?? '',
-    currency: row.currency,
-    convertedToId: row.converted_to_id ?? '',
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }
-}
-
-function db() {
-  if (!supabase) throw new Error('Supabase is not configured')
-  return supabase
-}
-
-export const supabaseStore: Store = {
-  mode: 'supabase',
+/** Cloud mode: the Pages Functions API over D1, with a session cookie. */
+export const apiStore: Store = {
+  mode: 'cloud',
   async getCompany() {
-    const { data, error } = await db().from('company_profile').select('data').maybeSingle()
-    if (error) throw error
-    const stored = (data?.data ?? {}) as Partial<Company>
-    return { ...emptyCompany, ...stored }
+    const data = await apiFetch<{ company: Partial<Company> }>('/company')
+    return { ...emptyCompany, ...data.company }
   },
   async saveCompany(company) {
-    const { error } = await db()
-      .from('company_profile')
-      .upsert({ data: company, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
-    if (error) throw error
+    await apiFetch('/company', { method: 'PUT', body: JSON.stringify({ company }) })
   },
   async listClients() {
-    const { data, error } = await db().from('clients').select('*').order('name')
-    if (error) throw error
-    return (data as ClientRow[]).map(clientFromRow)
+    const data = await apiFetch<{ clients: Client[] }>('/clients')
+    return data.clients
   },
   async saveClient(client) {
-    const { error } = await db().from('clients').upsert({
-      id: client.id,
-      name: client.name,
-      vat_number: client.vatNumber,
-      email: client.email,
-      phone: client.phone,
-      address: client.address,
-    })
-    if (error) throw error
+    await apiFetch('/clients', { method: 'POST', body: JSON.stringify({ client }) })
   },
   async deleteClient(id) {
-    const { error } = await db().from('clients').delete().eq('id', id)
-    if (error) throw error
+    await apiFetch(`/clients/${encodeURIComponent(id)}`, { method: 'DELETE' })
   },
   async listItems() {
-    const { data, error } = await db().from('items').select('*').order('name')
-    if (error) throw error
-    return (data as ItemRow[]).map((row) => ({
-      id: row.id,
-      name: row.name,
-      unit: row.unit ?? '',
-      unitPrice: Number(row.unit_price ?? 0),
-      vatRate: Number(row.vat_rate ?? 15),
-    }))
+    const data = await apiFetch<{ items: CatalogItem[] }>('/items')
+    return data.items
   },
   async saveItem(item) {
-    const { error } = await db().from('items').upsert({
-      id: item.id,
-      name: item.name,
-      unit: item.unit,
-      unit_price: round2(item.unitPrice),
-      vat_rate: item.vatRate,
-    })
-    if (error) throw error
+    await apiFetch('/items', { method: 'POST', body: JSON.stringify({ item }) })
   },
   async deleteItem(id) {
-    const { error } = await db().from('items').delete().eq('id', id)
-    if (error) throw error
+    await apiFetch(`/items/${encodeURIComponent(id)}`, { method: 'DELETE' })
   },
   async listDocs() {
-    const { data, error } = await db().from('documents').select('*').order('issue_date', { ascending: false })
-    if (error) throw error
-    return (data as DocRow[]).map(docFromRow)
+    const data = await apiFetch<{ documents: Doc[] }>('/documents')
+    return data.documents
   },
   async getDoc(id) {
-    const { data, error } = await db().from('documents').select('*').eq('id', id).maybeSingle()
-    if (error) throw error
-    return data ? docFromRow(data as DocRow) : null
+    try {
+      const data = await apiFetch<{ document: Doc }>(`/documents/${encodeURIComponent(id)}`)
+      return data.document
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null
+      throw error
+    }
   },
   async saveDoc(doc) {
-    const { error } = await db().from('documents').upsert({
-      id: doc.id,
-      kind: doc.kind,
-      number: doc.number,
-      client_id: doc.clientId || null,
-      client_name: doc.clientName,
-      client_vat_number: doc.clientVatNumber,
-      client_address: doc.clientAddress,
-      issue_date: doc.issueDate,
-      issued_at: doc.issuedAt,
-      second_date: doc.secondDate || null,
-      status: doc.status,
-      lines: doc.lines,
-      discount_amount: round2(doc.discountAmount),
-      notes: doc.notes,
-      currency: doc.currency,
-      converted_to_id: doc.convertedToId || null,
-      updated_at: new Date().toISOString(),
-    })
-    if (error) throw error
+    await apiFetch('/documents', { method: 'POST', body: JSON.stringify({ document: doc }) })
   },
   async deleteDoc(id) {
-    const { error } = await db().from('documents').delete().eq('id', id)
-    if (error) throw error
+    await apiFetch(`/documents/${encodeURIComponent(id)}`, { method: 'DELETE' })
   },
   async nextNumber(kind) {
-    const [docs, company] = [await supabaseStore.listDocs(), await supabaseStore.getCompany()]
-    return buildNumber(kind, docs, company)
+    const data = await apiFetch<{ number: string }>(`/number?kind=${kind}`)
+    return data.number
   },
   async signOut() {
-    if (supabase) await supabase.auth.signOut()
+    await apiFetch('/auth/logout', { method: 'POST' })
   },
 }
 
-export const store: Store = supabaseConfigured ? supabaseStore : localStore
+let active: Store = localStore
+
+export function setStoreMode(mode: AppMode): void {
+  active = mode === 'cloud' ? apiStore : localStore
+}
+
+/**
+ * Pages call one stable `store`, and the active implementation is chosen at
+ * startup by `setStoreMode`. Demo mode therefore keeps working with no
+ * configuration, and no page needs to know which backend it is talking to.
+ */
+export const store: Store = {
+  get mode() {
+    return active.mode
+  },
+  getCompany: () => active.getCompany(),
+  saveCompany: (company) => active.saveCompany(company),
+  listClients: () => active.listClients(),
+  saveClient: (client) => active.saveClient(client),
+  deleteClient: (id) => active.deleteClient(id),
+  listItems: () => active.listItems(),
+  saveItem: (item) => active.saveItem(item),
+  deleteItem: (id) => active.deleteItem(id),
+  listDocs: () => active.listDocs(),
+  getDoc: (id) => active.getDoc(id),
+  saveDoc: (doc) => active.saveDoc(doc),
+  deleteDoc: (id) => active.deleteDoc(id),
+  nextNumber: (kind) => active.nextNumber(kind),
+  signOut: () => active.signOut(),
+}
 
 export function newClient(): Client {
   return {
@@ -350,3 +255,4 @@ export function newDoc(kind: DocKind, number: string, company: Company): Doc {
     updatedAt: new Date().toISOString(),
   }
 }
+

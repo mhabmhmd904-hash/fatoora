@@ -40,6 +40,9 @@ parts it borrows from elsewhere are listed below.
 
 3. Third-party dependencies
 
-   React, Vite, Tailwind CSS, react-router-dom, @supabase/supabase-js and
-   qrcode are used under their respective licences (all MIT or ISC). The
-   Tajawal font is served from Google Fonts under the SIL Open Font License.
+   React, Vite, Tailwind CSS, react-router-dom and qrcode are used under their
+   respective licences (all MIT or ISC). The Tajawal font is served from Google
+   Fonts under the SIL Open Font License.
+
+   Cloudflare Workers types and wrangler are development tooling, used to
+   typecheck the Pages Functions and to apply the D1 migrations.
