@@ -1,0 +1,21 @@
+# Reference configuration for a Pages project that keeps its D1 binding and
+# secrets in the Cloudflare dashboard instead of this file.
+#
+# This project is configured that way on purpose: while a wrangler.toml holds the
+# bindings, the dashboard disables its "Variables and secrets" editor, and the
+# session secret must never live in the repository. The live project therefore
+# has:
+#   - Settings -> Bindings:   D1 database, variable name DB, database fatoora
+#   - Settings -> Variables:  SESSION_SECRET (type Secret)
+#
+# To manage everything from wrangler instead, copy this file to wrangler.toml,
+# fill in the database id, and run: npx wrangler pages secret put SESSION_SECRET
+
+name = "fatoora"
+compatibility_date = "2026-06-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fatoora"
+database_id = "<your-d1-database-id>"

@@ -95,6 +95,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
     if (resource === 'auth') {
       if (second === 'register' && method === 'POST') {
+        // Fail before touching the database, so a misconfigured secret cannot
+        // leave a half-created account behind.
+        sessionSecret(env)
         const body = await readJson<{ email?: string; password?: string }>(request)
         const emailIssue = emailProblem(body.email)
         if (emailIssue) return fail(emailIssue, 422)
