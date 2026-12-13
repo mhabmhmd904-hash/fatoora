@@ -11,6 +11,9 @@ import type { CatalogItem, Client, Company, Doc, DocStatus, Line } from '../lib/
  */
 export const DEMO_SEED_KEY = 'fatoora.demo.seed.v1'
 
+/** Stored demo data from an older schema is replaced, never migrated. */
+export const DEMO_SCHEMA = 'v2'
+
 export const demoCompany: Company = {
   ...emptyCompany,
   name: 'مؤسسة نور التجارية',

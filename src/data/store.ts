@@ -3,7 +3,7 @@ import type { AppMode } from '../lib/api'
 import { emptyCompany } from '../lib/types'
 import type { CatalogItem, Client, Company, Doc, DocKind } from '../lib/types'
 import { isoWithOffset, uid } from '../lib/format'
-import { DEMO_SEED_KEY, demoClients, demoCompany, demoDocs, demoItems } from './demo-seed'
+import { DEMO_SCHEMA, DEMO_SEED_KEY, demoClients, demoCompany, demoDocs, demoItems } from './demo-seed'
 
 export type StoreMode = 'local' | 'cloud'
 
@@ -25,6 +25,9 @@ export interface Store {
   signOut(): Promise<void>
 }
 
+/** Bumped whenever the stored demo shape changes, so stale data is replaced. */
+const SCHEMA_KEY = 'fatoora.schema'
+
 const KEYS = {
   company: 'fatoora.company',
   clients: 'fatoora.clients',
@@ -39,6 +42,20 @@ function readLocal<T>(key: string, fallback: T): T {
   } catch {
     return fallback
   }
+}
+
+/**
+ * Stale stored data is the one thing that can break a render: a row saved by
+ * an older build can be missing a field a page now reads. Anything that is not
+ * a list of objects with an id is dropped instead of trusted.
+ */
+function readList<T extends { id: string }>(key: string): T[] {
+  const rows = readLocal<unknown>(key, [])
+  if (!Array.isArray(rows)) return []
+  return rows.filter(
+    (row): row is T =>
+      Boolean(row) && typeof row === 'object' && typeof (row as { id?: unknown }).id === 'string',
+  )
 }
 
 function writeLocal(key: string, value: unknown): void {
@@ -68,10 +85,10 @@ export const localStore: Store = {
     writeLocal(KEYS.company, company)
   },
   async listClients() {
-    return readLocal<Client[]>(KEYS.clients, []).sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+    return readList<Client>(KEYS.clients).sort((a, b) => a.name.localeCompare(b.name, 'ar'))
   },
   async saveClient(client) {
-    const clients = readLocal<Client[]>(KEYS.clients, [])
+    const clients = readList<Client>(KEYS.clients)
     const index = clients.findIndex((row) => row.id === client.id)
     if (index >= 0) clients[index] = client
     else clients.push(client)
@@ -80,14 +97,14 @@ export const localStore: Store = {
   async deleteClient(id) {
     writeLocal(
       KEYS.clients,
-      readLocal<Client[]>(KEYS.clients, []).filter((row) => row.id !== id),
+      readList<Client>(KEYS.clients).filter((row) => row.id !== id),
     )
   },
   async listItems() {
-    return readLocal<CatalogItem[]>(KEYS.items, [])
+    return readList<CatalogItem>(KEYS.items)
   },
   async saveItem(item) {
-    const items = readLocal<CatalogItem[]>(KEYS.items, [])
+    const items = readList<CatalogItem>(KEYS.items)
     const index = items.findIndex((row) => row.id === item.id)
     if (index >= 0) items[index] = item
     else items.push(item)
@@ -96,17 +113,17 @@ export const localStore: Store = {
   async deleteItem(id) {
     writeLocal(
       KEYS.items,
-      readLocal<CatalogItem[]>(KEYS.items, []).filter((row) => row.id !== id),
+      readList<CatalogItem>(KEYS.items).filter((row) => row.id !== id),
     )
   },
   async listDocs() {
-    return readLocal<Doc[]>(KEYS.docs, []).sort((a, b) => b.issueDate.localeCompare(a.issueDate))
+    return readList<Doc>(KEYS.docs).sort((a, b) => b.issueDate.localeCompare(a.issueDate))
   },
   async getDoc(id) {
-    return readLocal<Doc[]>(KEYS.docs, []).find((row) => row.id === id) ?? null
+    return readList<Doc>(KEYS.docs).find((row) => row.id === id) ?? null
   },
   async saveDoc(doc) {
-    const docs = readLocal<Doc[]>(KEYS.docs, [])
+    const docs = readList<Doc>(KEYS.docs)
     const index = docs.findIndex((row) => row.id === doc.id)
     if (index >= 0) docs[index] = doc
     else docs.push(doc)
@@ -115,11 +132,11 @@ export const localStore: Store = {
   async deleteDoc(id) {
     writeLocal(
       KEYS.docs,
-      readLocal<Doc[]>(KEYS.docs, []).filter((row) => row.id !== id),
+      readList<Doc>(KEYS.docs).filter((row) => row.id !== id),
     )
   },
   async nextNumber(kind) {
-    return buildNumber(kind, readLocal<Doc[]>(KEYS.docs, []), await localStore.getCompany())
+    return buildNumber(kind, readList<Doc>(KEYS.docs), await localStore.getCompany())
   },
   async signOut() {
     /* nothing to sign out of in demo mode */
@@ -186,12 +203,15 @@ export const apiStore: Store = {
 
 /** Fills demo mode with a working set of clients, items, quotes and invoices. */
 export function seedDemoData(force = false): void {
-  if (!force && localStorage.getItem(DEMO_SEED_KEY)) return
+  const upToDate =
+    localStorage.getItem(DEMO_SEED_KEY) === '1' && localStorage.getItem(SCHEMA_KEY) === DEMO_SCHEMA
+  if (!force && upToDate) return
   writeLocal(KEYS.company, demoCompany)
   writeLocal(KEYS.clients, demoClients)
   writeLocal(KEYS.items, demoItems)
   writeLocal(KEYS.docs, demoDocs)
   localStorage.setItem(DEMO_SEED_KEY, '1')
+  localStorage.setItem(SCHEMA_KEY, DEMO_SCHEMA)
 }
 
 export function resetDemoData(): void {
