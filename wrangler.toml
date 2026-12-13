@@ -9,7 +9,7 @@ pages_build_output_dir = "dist"
 [[d1_databases]]
 binding = "DB"
 database_name = "fatoora"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "17387599-cf42-4c47-8f0c-133162acdd1f"
 
 # SESSION_SECRET is not stored in this file. Set it as an encrypted secret:
 #   npx wrangler pages secret put SESSION_SECRET
