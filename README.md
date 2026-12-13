@@ -88,45 +88,46 @@ npm test            # 20 اختبارًا
 npm run build       # بناء الإنتاج في dist/
 ```
 
-## النشر على Cloudflare Pages — دليل التنفيذ
+## النشر على Cloudflare Pages
 
-هذا المستودع **لم يُنشر** ولم يُنشأ أي حساب أو ربط (binding) أو سرّ. الخطوات التالية تُنفَّذ من حساب Cloudflare الخاص بالمالك:
+النشر الحالي جاهز ويعمل على حساب المالك:
 
-1. **تسجيل الدخول إلى Cloudflare من الطرفية**
-   ```bash
-   npx wrangler login
-   ```
-2. **إنشاء قاعدة D1** ونسخ المعرّف الظاهر في الناتج:
+| العنصر | القيمة |
+|---|---|
+| رابط الإنتاج | https://fatoora-emm.pages.dev |
+| اسم مشروع Pages | `fatoora` (الرابط `fatoora.pages.dev` محجوز لمشروع آخر) |
+| المستودع المرتبط | `mhabmhmd904-hash/fatoora` عبر Cloudflare GitHub App |
+| قاعدة D1 | `fatoora` — المعرّف `17387599-cf42-4c47-8f0c-133162acdd1f` |
+| الربط (Binding) | `DB` ← قاعدة `fatoora` (Settings ← Bindings) |
+| مفتاح الجلسة | `SESSION_SECRET` كمتغيّر في المشروع (Settings ← Variables and secrets)، وليس في المستودع |
+| النسخة الاحتياطية | https://mhabmhmd904-hash.github.io/fatoora/ — نفس الواجهة في الوضع التجريبي فقط |
+
+كل ما يخص النشر يُدار من لوحة Cloudflare، وليس من `wrangler.toml` (الملف في المستودع مثال فقط باسم `wrangler.toml.example`). السبب: وجود الربط في `wrangler.toml` يُقفل محرّر المتغيّرات في اللوحة، وهو المكان الذي يجب أن يُحفظ فيه السرّ.
+
+### إعادة النشر من الصفر
+
+1. **قاعدة D1 والمخطط**
    ```bash
    npx wrangler d1 create fatoora
+   npx wrangler d1 execute fatoora --remote --file=./schema.sql   # أو الصق الملف كسطر واحد في Console
    ```
-   ثم وضع المعرّف في `wrangler.toml` مكان `database_id` (القيمة الحالية صفرية مؤقتة).
-3. **تطبيق المخطط على قاعدة البيانات الحقيقية**
-   ```bash
-   npm run db:migrate:remote
-   ```
-4. **إنشاء مفتاح الجلسة** (قيمة عشوائية طويلة، لا تُوضع في المستودع):
-   ```bash
-   openssl rand -base64 48
-   npx wrangler pages secret put SESSION_SECRET
-   ```
-5. **النشر**. طريقان:
-   - **من GitHub (المفضّل)**: في لوحة Cloudflare ← Workers & Pages ← Create ← Pages ← Connect to Git ← اختر المستودع. الإعدادات: Framework preset = `Vite`، Build command = `npm run build`، Build output directory = `dist`. الربط بـ D1 والمتغيّر `SESSION_SECRET` يُقرآن من `wrangler.toml` ومن إعدادات المشروع (Settings ← Variables and Secrets).
-   - **من الطرفية**: `npm run deploy` (ينشئ مشروع Pages ثم ينشره).
-6. **التحقق**: افتح `https://<project>.pages.dev/api/health`، يجب أن يعيد `{"ok":true,"storage":"d1","auth":"cookie"}`، ثم أنشئ حسابًا من الواجهة.
-7. **النطاق المخصص** (اختياري): Pages ← Custom domains.
+2. **مشروع Pages مرتبط بالمستودع**: Workers & Pages ← Create ← Pages ← Connect to Git ← اختر المستودع. الإعدادات: Framework preset = `Vite`، Build command = `npm run build`، Build output directory = `dist`.
+3. **الربط**: Settings ← Bindings ← Add ← D1 database، الاسم `DB`، القاعدة `fatoora`.
+4. **مفتاح الجلسة**: Settings ← Variables and secrets ← Add، الاسم `SESSION_SECRET`، القيمة من `openssl rand -hex 48`. المهم: زر **Save** الخاص بالقسم أسفل الصفحة، لا زر الحفظ داخل نافذة الإضافة؛ بدونه لا يُحفظ المتغيّر أصلًا. أي تغيير في المتغيّرات يحتاج نشرة جديدة ليُطبَّق.
+5. **التحقق**: `https://<project>.pages.dev/api/health` يجب أن يعيد `{"ok":true,"storage":"d1","auth":"cookie","ready":true}`. إذا ظهر `ready:false` فالمفتاح غير موجود أو أقصر من الحد، والتطبيق يبقى في الوضع التجريبي بدل أن يعرض تسجيل دخول معطّلًا.
+6. **النطاق المخصص** (اختياري): Settings ← Custom domains.
 
-### ما يحتاجه من حساب المالك قبل الإطلاق
+### ما يحتاجه من حساب المالك قبل الإطلاق التجاري
 
-| # | المطلوب | ملاحظات |
+| # | المطلوب | الحالة |
 |---|---|---|
-| 1 | حساب Cloudflare مع تفعيل Workers & Pages | الخطة المجانية تكفي للبداية |
-| 2 | قاعدة D1 واحدة (`fatoora`) ومعرّفها | تُنشأ بأمر واحد، ثم يوضع المعرّف في `wrangler.toml` |
-| 3 | قيمة `SESSION_SECRET` | سرّ مُشفّر في إعدادات المشروع، وليس في المستودع |
-| 4 | مشروع Pages مرتبط بالمستودع | أو نشرة أولى عبر `npm run deploy` |
-| 5 | (اختياري) نطاق مخصص | مع شهادة TLS تلقائية |
-| 6 | قرار بشأن المرحلة الثانية من الفوترة | تحتاج شهادة CSID من الهيئة (غير مشمولة) |
-| 7 | سياسة خصوصية ونسخ احتياطي | بيانات عملاء وفواتير حقيقية؛ D1 يدعم `wrangler d1 export` |
+| 1 | حساب Cloudflare مع Workers & Pages | ✅ جاهز |
+| 2 | قاعدة D1 ومخططها | ✅ جاهزة |
+| 3 | `SESSION_SECRET` في المشروع | ✅ محفوظ (متغيّر نصّي ظاهر في اللوحة؛ يُفضّل تحويله إلى Secret) |
+| 4 | مشروع Pages مرتبط بالمستودع | ✅ جاهز |
+| 5 | (اختياري) نطاق مخصص | ⬜ لم يُضَف بعد |
+| 6 | قرار بشأن المرحلة الثانية من الفوترة | ⬜ تحتاج شهادة CSID من الهيئة (غير مشمولة) |
+| 7 | سياسة خصوصية ونسخ احتياطي | ⬜ بيانات عملاء وفواتير حقيقية؛ D1 يدعم `wrangler d1 export` |
 
 ## الأمان والحدود المعروفة
 
@@ -211,4 +212,4 @@ Fatoora is an Arabic-first (RTL) quotation and invoicing web app for freelancers
 
 `npm install && npm run dev` starts it in demo mode with browser storage, no account and no configuration. To run the real stack locally: copy `.dev.vars.example` to `.dev.vars`, `npm run db:migrate:local`, then `npm run dev:cloud`.
 
-Nothing is deployed, and no Cloudflare account, D1 database, binding or secret was created: `wrangler.toml` carries a placeholder `database_id` and `SESSION_SECRET` is set as an encrypted secret by the owner. The deploy runbook and the exact account requirements are in the Arabic section above. ZATCA Phase 2 (CSID onboarding, signing, UBL XML, clearance API) is out of scope for this release. MIT licensed.
+It is deployed and running at https://fatoora-emm.pages.dev (Cloudflare Pages project `fatoora`, D1 database `fatoora`, binding `DB`, `SESSION_SECRET` stored as a project variable), with a demo-only mirror at https://mhabmhmd904-hash.github.io/fatoora/. Until `SESSION_SECRET` is present the API reports `ready:false` and the app stays in demo mode instead of showing a dead login. ZATCA Phase 2 (CSID onboarding, signing, UBL XML, clearance API) is out of scope for this release. MIT licensed.
