@@ -3,7 +3,13 @@ import { signIn, signUp } from '../lib/auth'
 import type { SessionUser } from '../lib/auth'
 import { Button, Card, ErrorNote, Field, Input } from '../components/ui'
 
-export default function Login({ onSignedIn }: { onSignedIn: (user: SessionUser) => void }) {
+export default function Login({
+  onSignedIn,
+  onTryDemo,
+}: {
+  onSignedIn: (user: SessionUser) => void
+  onTryDemo: () => void
+}) {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -52,6 +58,18 @@ export default function Login({ onSignedIn }: { onSignedIn: (user: SessionUser) 
           >
             {mode === 'signin' ? 'ليس لديك حساب؟ أنشئ حسابًا' : 'لديك حساب؟ سجّل الدخول'}
           </button>
+          <div className="border-t border-slate-200 pt-4">
+            <button
+              type="button"
+              className="w-full rounded-lg border border-brand-600 bg-white px-4 py-2.5 text-sm font-medium text-brand-700 hover:bg-brand-50"
+              onClick={onTryDemo}
+            >
+              جرّب النظام من غير حساب
+            </button>
+            <p className="mt-2 text-center text-[11px] leading-5 text-slate-500">
+              نسخة تجريبية ببيانات وهمية تعمل داخل متصفحك فقط، بلا تسجيل ولا خادم.
+            </p>
+          </div>
         </div>
       </Card>
     </div>

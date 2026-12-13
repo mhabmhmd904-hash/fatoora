@@ -28,6 +28,7 @@ const navItems = [
 
 export default function App() {
   const [mode, setMode] = useState<AppMode | null>(null)
+  const [cloudAvailable, setCloudAvailable] = useState(false)
   const [user, setUser] = useState<SessionUser | null>(null)
   const [company, setCompany] = useState<Company>(emptyCompany)
   const [companyReady, setCompanyReady] = useState(false)
@@ -41,6 +42,7 @@ export default function App() {
       if (cancelled) return
       setStoreMode(detected)
       setMode(detected)
+      setCloudAvailable(detected === 'cloud')
       if (detected === 'cloud') {
         try {
           const session = await fetchMe()
@@ -97,7 +99,19 @@ export default function App() {
   }
 
   if (mode === 'cloud' && !user) {
-    return <Login onSignedIn={(session) => setUser(session)} />
+    return (
+      <Login
+        onSignedIn={(session) => setUser(session)}
+        onTryDemo={() => {
+          setStoreMode('demo')
+          setMode('demo')
+          setUser(null)
+          setCompany(emptyCompany)
+          setCompanyReady(false)
+          loadedFor.current = ''
+        }}
+      />
+    )
   }
 
   if (location.pathname.includes('/print')) {
@@ -158,6 +172,20 @@ export default function App() {
               >
                 إعادة تعيين البيانات التجريبية
               </button>
+              {cloudAvailable ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStoreMode('cloud')
+                    setMode('cloud')
+                    setCompanyReady(false)
+                    loadedFor.current = ''
+                  }}
+                  className="mt-2 w-full rounded-md border border-amber-300 bg-white px-2 py-1.5 text-[11px] font-medium text-amber-900 hover:bg-amber-100"
+                >
+                  الدخول إلى حسابك
+                </button>
+              ) : null}
             </div>
           ) : null}
           {mode === 'cloud' ? (
