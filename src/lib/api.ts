@@ -51,8 +51,10 @@ export async function detectMode(): Promise<AppMode> {
     clearTimeout(timer)
     const contentType = response.headers.get('content-type') ?? ''
     if (!response.ok || !contentType.includes('application/json')) return 'demo'
-    const data = (await response.json()) as { ok?: boolean }
-    return data.ok ? 'cloud' : 'demo'
+    const data = (await response.json()) as { ok?: boolean; ready?: boolean }
+    // An API that is up but not configured (no session secret) cannot sign
+    // anyone in, so the app stays in demo mode rather than showing a dead login.
+    return data.ok && data.ready !== false ? 'cloud' : 'demo'
   } catch {
     return 'demo'
   }

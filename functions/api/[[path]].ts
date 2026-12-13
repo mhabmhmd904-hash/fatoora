@@ -90,7 +90,11 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
   try {
     if (resource === 'health') {
-      return json({ ok: true, storage: 'd1', auth: 'cookie' })
+      // `ready` tells the UI whether the API can actually serve users yet: with
+      // no session secret every auth call would fail, so the app should stay in
+      // demo mode instead of showing a login screen that cannot work.
+      const secret = (env.SESSION_SECRET ?? '').trim()
+      return json({ ok: true, storage: 'd1', auth: 'cookie', ready: secret.length >= 16 })
     }
 
     if (resource === 'auth') {
