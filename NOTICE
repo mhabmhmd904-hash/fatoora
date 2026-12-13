@@ -1,0 +1,45 @@
+NOTICE
+======
+
+Fatoora / فاتورة
+Copyright (c) 2026 Ahmed Orabi
+Licensed under the MIT License (see LICENSE).
+
+This project was written for this repository. Its design decisions and the
+parts it borrows from elsewhere are listed below.
+
+1. ZATCA Phase 1 e-invoicing QR format
+
+   The QR payload layout (tag-length-value fields 1-5, Base64 encoded) follows
+   the published requirements of Saudi Arabia's Zakat, Tax and Customs
+   Authority (ZATCA), Fatoora programme:
+
+   - QR code creation guide:
+     https://zatca.gov.sa/en/E-Invoicing/SystemsDevelopers/Documents/QRCodeCreation.pdf
+   - Simplified e-invoicing guide:
+     https://www.zatca.gov.sa/en/E-Invoicing/Introduction/Guidelines/Documents/Simplified%20guide_En.pdf
+
+   The implementation in src/lib/zatca.ts is our own code. Field order, size
+   limits and edge cases were cross-checked against MIT-licensed open source
+   implementations of the same format, in particular:
+
+   - axenda/zatca — https://github.com/axenda/zatca (MIT)
+   - biza-ai/zatca-qr — https://github.com/biza-ai/zatca-qr (MIT)
+
+   No source code from those packages is copied into this repository, so the
+   MIT licence above covers the whole tree.
+
+2. Evaluated but not used as a starting point
+
+   - piratuks/invoice-builder — https://github.com/piratuks/invoice-builder
+     (MIT). An Electron desktop app with a local database; its storage layer
+     would have to be replaced wholesale to run as a Supabase-backed web app,
+     so it was used only as a feature reference.
+   - InvoicePlane — https://github.com/InvoicePlane/InvoicePlane (PHP, CodeIgniter).
+     Different runtime and templating model; not a fit for a static web deploy.
+
+3. Third-party dependencies
+
+   React, Vite, Tailwind CSS, react-router-dom, @supabase/supabase-js and
+   qrcode are used under their respective licences (all MIT or ISC). The
+   Tajawal font is served from Google Fonts under the SIL Open Font License.
