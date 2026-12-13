@@ -61,6 +61,9 @@ export interface Doc {
   clientVatNumber: string
   clientAddress: string
   issueDate: string
+  /** Exact issue moment, ISO 8601 with the seller's UTC offset, e.g. 2026-12-10T09:15:42+02:00.
+   *  Stored so the ZATCA QR code stays byte-identical across reprints. */
+  issuedAt: string
   secondDate: string
   status: DocStatus
   lines: Line[]

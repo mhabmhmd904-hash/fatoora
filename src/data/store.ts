@@ -1,7 +1,7 @@
 import { supabase, supabaseConfigured } from '../lib/supabase'
 import { emptyCompany } from '../lib/types'
 import type { CatalogItem, Client, Company, Doc, DocKind } from '../lib/types'
-import { round2, uid } from '../lib/format'
+import { isoWithOffset, round2, uid } from '../lib/format'
 
 export type StoreMode = 'local' | 'supabase'
 
@@ -151,6 +151,7 @@ interface DocRow {
   client_vat_number: string | null
   client_address: string | null
   issue_date: string
+  issued_at: string | null
   second_date: string | null
   status: Doc['status']
   lines: Doc['lines']
@@ -184,6 +185,7 @@ function docFromRow(row: DocRow): Doc {
     clientVatNumber: row.client_vat_number ?? '',
     clientAddress: row.client_address ?? '',
     issueDate: row.issue_date,
+    issuedAt: row.issued_at ?? '',
     secondDate: row.second_date ?? '',
     status: row.status,
     lines: Array.isArray(row.lines) ? row.lines : [],
@@ -280,6 +282,7 @@ export const supabaseStore: Store = {
       client_vat_number: doc.clientVatNumber,
       client_address: doc.clientAddress,
       issue_date: doc.issueDate,
+      issued_at: doc.issuedAt,
       second_date: doc.secondDate || null,
       status: doc.status,
       lines: doc.lines,
@@ -333,6 +336,7 @@ export function newDoc(kind: DocKind, number: string, company: Company): Doc {
     clientVatNumber: '',
     clientAddress: '',
     issueDate: today,
+    issuedAt: isoWithOffset(new Date()),
     secondDate: '',
     status: 'draft',
     lines: [

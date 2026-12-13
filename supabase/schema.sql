@@ -47,6 +47,8 @@ create table if not exists public.documents (
   client_vat_number text default '',
   client_address text default '',
   issue_date date not null default current_date,
+  -- exact issue moment, ISO 8601 with the seller's UTC offset (feeds the ZATCA QR code)
+  issued_at text default '',
   second_date date,
   status text not null default 'draft' check (status in ('draft', 'sent', 'paid', 'void')),
   lines jsonb not null default '[]'::jsonb,
@@ -57,6 +59,9 @@ create table if not exists public.documents (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- existing projects created before issued_at existed
+alter table public.documents add column if not exists issued_at text default '';
 
 create unique index if not exists documents_number_per_user
   on public.documents (user_id, kind, number);

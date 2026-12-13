@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { store } from '../data/store'
 import { useApp } from '../lib/context'
 import { computeTotals, lineNet } from '../lib/totals'
-import { formatDate, money, num } from '../lib/format'
+import { formatDate, money, num, splitIssuedAt } from '../lib/format'
+import { docIssuedAt } from '../lib/issued'
 import { canRenderZatcaQr, zatcaQrDataUrl } from '../lib/zatca'
 import type { Doc } from '../lib/types'
 
@@ -38,7 +39,7 @@ export default function PrintView() {
       {
         sellerName: company.name,
         vatNumber: company.vatNumber,
-        timestamp: `${doc.issueDate}T00:00:00Z`,
+        timestamp: docIssuedAt(doc),
         totalWithVat: totals.total,
         vatTotal: totals.vat,
       },
@@ -118,7 +119,8 @@ export default function PrintView() {
               رقم المستند: <span className="tnum font-semibold">{doc.number}</span>
             </p>
             <p className="text-xs text-slate-600">
-              تاريخ الإصدار: <span className="tnum">{formatDate(doc.issueDate)}</span>
+              تاريخ الإصدار: <span className="tnum">{formatDate(doc.issueDate)}</span>{' '}
+              <span className="tnum">{splitIssuedAt(docIssuedAt(doc))?.time}</span>
             </p>
             {doc.secondDate ? (
               <p className="text-xs text-slate-600">

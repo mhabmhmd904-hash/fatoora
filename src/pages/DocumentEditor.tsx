@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { newDoc, store } from '../data/store'
 import { useApp } from '../lib/context'
 import { computeTotals, lineNet } from '../lib/totals'
-import { addDays, money, num, round2, todayISO, uid } from '../lib/format'
+import { addDays, money, num, round2, todayISO, uid, withIssueDate, withIssueTime } from '../lib/format'
+import { docIssuedAt, docIssuedTime } from '../lib/issued'
 import { canRenderZatcaQr, zatcaQrDataUrl } from '../lib/zatca'
 import { kindLabels, statusLabels } from '../lib/types'
 import type { CatalogItem, Client, Doc, DocKind, DocStatus, Line } from '../lib/types'
@@ -60,7 +61,7 @@ export default function DocumentEditor() {
     zatcaQrDataUrl({
       sellerName: company.name,
       vatNumber: company.vatNumber,
-      timestamp: `${doc.issueDate}T00:00:00Z`,
+      timestamp: docIssuedAt(doc),
       totalWithVat: totals.total,
       vatTotal: totals.vat,
     })
@@ -199,7 +200,6 @@ export default function DocumentEditor() {
 
   const factor = totals.subtotal > 0 ? (totals.subtotal - totals.discount) / totals.subtotal : 0
   const secondDateLabel = doc.kind === 'invoice' ? 'تاريخ الاستحقاق' : 'صالح حتى'
-
   return (
     <div>
       <PageHeader
@@ -252,7 +252,20 @@ export default function DocumentEditor() {
                 <Input value={doc.clientAddress} onChange={(event) => patch({ clientAddress: event.target.value })} />
               </Field>
               <Field label="تاريخ الإصدار">
-                <Input type="date" value={doc.issueDate} onChange={(event) => patch({ issueDate: event.target.value })} />
+                <Input
+                  type="date"
+                  value={doc.issueDate}
+                  onChange={(event) =>
+                    patch({ issueDate: event.target.value, issuedAt: withIssueDate(docIssuedAt(doc), event.target.value) })
+                  }
+                />
+              </Field>
+              <Field label="وقت الإصدار" hint="يدخل في رمز QR، ويُحفظ فلا يتغيّر عند إعادة الطباعة">
+                <Input
+                  type="time"
+                  value={docIssuedTime(doc)}
+                  onChange={(event) => patch({ issuedAt: withIssueTime(docIssuedAt(doc), event.target.value) })}
+                />
               </Field>
               <Field label={secondDateLabel}>
                 <Input type="date" value={doc.secondDate} onChange={(event) => patch({ secondDate: event.target.value })} />
