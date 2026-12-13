@@ -4,7 +4,7 @@ import { detectMode } from './lib/api'
 import type { AppMode } from './lib/api'
 import { fetchMe, signOut as apiSignOut } from './lib/auth'
 import type { SessionUser } from './lib/auth'
-import { setStoreMode, store } from './data/store'
+import { resetDemoData, setStoreMode, store } from './data/store'
 import { AppContext } from './lib/context'
 import { emptyCompany } from './lib/types'
 import type { Company } from './lib/types'
@@ -142,6 +142,24 @@ export default function App() {
               </NavLink>
             ))}
           </nav>
+          {mode === 'demo' ? (
+            <div className="mx-3 mb-5 rounded-lg border border-amber-200 bg-amber-50 p-3">
+              <p className="text-[11px] font-semibold text-amber-900">بيانات تجريبية</p>
+              <p className="mt-1 text-[11px] leading-5 text-amber-800">
+                هذه فواتير وعملاء وهميون لعرض البرنامج فقط. لا شيء يُرسل إلى خادم، وكل شيء يبقى في هذا المتصفح.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  resetDemoData()
+                  window.location.reload()
+                }}
+                className="mt-2 w-full rounded-md border border-amber-300 bg-white px-2 py-1.5 text-[11px] font-medium text-amber-900 hover:bg-amber-100"
+              >
+                إعادة تعيين البيانات التجريبية
+              </button>
+            </div>
+          ) : null}
           {mode === 'cloud' ? (
             <div className="px-3 pb-5">
               <p className="mb-2 truncate px-1 text-[11px] text-slate-400" dir="ltr">

@@ -3,6 +3,7 @@ import type { AppMode } from '../lib/api'
 import { emptyCompany } from '../lib/types'
 import type { CatalogItem, Client, Company, Doc, DocKind } from '../lib/types'
 import { isoWithOffset, uid } from '../lib/format'
+import { DEMO_SEED_KEY, demoClients, demoCompany, demoDocs, demoItems } from './demo-seed'
 
 export type StoreMode = 'local' | 'cloud'
 
@@ -183,10 +184,25 @@ export const apiStore: Store = {
   },
 }
 
+/** Fills demo mode with a working set of clients, items, quotes and invoices. */
+export function seedDemoData(force = false): void {
+  if (!force && localStorage.getItem(DEMO_SEED_KEY)) return
+  writeLocal(KEYS.company, demoCompany)
+  writeLocal(KEYS.clients, demoClients)
+  writeLocal(KEYS.items, demoItems)
+  writeLocal(KEYS.docs, demoDocs)
+  localStorage.setItem(DEMO_SEED_KEY, '1')
+}
+
+export function resetDemoData(): void {
+  seedDemoData(true)
+}
+
 let active: Store = localStore
 
 export function setStoreMode(mode: AppMode): void {
   active = mode === 'cloud' ? apiStore : localStore
+  if (mode === 'demo') seedDemoData()
 }
 
 /**
