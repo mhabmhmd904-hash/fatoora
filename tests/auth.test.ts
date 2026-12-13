@@ -13,7 +13,7 @@ const secret = 'test-secret-long-enough-to-sign'
 describe('password hashing', () => {
   it('accepts the password it hashed and rejects another', async () => {
     const stored = await hashPassword('correct horse battery')
-    expect(stored.startsWith('pbkdf2$120000$')).toBe(true)
+    expect(stored.startsWith('pbkdf2$100000$')).toBe(true)
     expect(await verifyPassword('correct horse battery', stored)).toBe(true)
     expect(await verifyPassword('correct horse batterY', stored)).toBe(false)
   })

@@ -1,7 +1,8 @@
 /**
  * Password hashing and stateless session tokens for the Pages Functions API.
  *
- * Passwords: PBKDF2-HMAC-SHA-256, 120k iterations, 16-byte random salt, stored
+ * Passwords: PBKDF2-HMAC-SHA-256, 100k iterations (Workers rejects anything
+ * above 100000), 16-byte random salt, stored
  * as `pbkdf2$<iterations>$<salt-b64url>$<hash-b64url>`.
  *
  * Sessions: `<payload>.<hmac>` where payload is `v1|<userId>|<expiresAtMs>`,
@@ -15,7 +16,7 @@
  */
 
 const encoder = new TextEncoder()
-const PBKDF2_ITERATIONS = 120_000
+const PBKDF2_ITERATIONS = 100_000
 const SALT_BYTES = 16
 const KEY_BITS = 256
 
